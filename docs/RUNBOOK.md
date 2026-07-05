@@ -1,9 +1,9 @@
 # Runbook — RX 6600 LLM Inference
 
 All commands assume you are on **SER8** and reach the rigs over SSH
-(`rrig6600`, `rrig6600b`, `rrig6600c` host aliases). Pick a **clone rig**
-(rrig6600 or rrig6600c) for anything that changes packages or risks a crash.
-Never run package changes against rrig6600b.
+(`rrig6600`, `rrig6600b`, `rrig6600c` host aliases). Any rig can take package
+changes or crash-risky work — under the Proxmox/LXC model, risky changes go in a
+cloned container and roll back via snapshot, so no rig is a fixed reference.
 
 ---
 

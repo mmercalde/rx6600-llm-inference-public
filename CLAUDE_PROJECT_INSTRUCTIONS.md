@@ -12,6 +12,10 @@ This project covers running local LLM inference across the AMD RX 6600 mining
 rigs using **llama.cpp with the Vulkan/RADV backend**. This is separate from the
 TFM compute work, which uses the same rigs via ROCm/HIP/CuPy. Do not
 conflate the two: TFM = ROCm compute; this project = Vulkan LLM serving.
+**TFM and LLM serving never run simultaneously on a rig** — the two workloads
+time-share the GPUs, so there is no VRAM co-residency to plan for. Under the
+Proxmox/LXC model this is the TFM container (CT100) and the LLM container (CT110)
+never being active at the same time on the same host.
 
 ## Hardware topology
 
@@ -20,7 +24,7 @@ conflate the two: TFM = ROCm compute; this project = Vulkan LLM serving.
 | SER8       | <JUMP_HOST_IP>     | —               | Daily driver / jump host      |
 | Zeus       | <GPU_HOST_IP>    | 2× RTX 3080 Ti  | CUDA reference, LLM baseline  |
 | rrig6600   | <RIG_A_IP>    | 8× RX 6600      | Clone — expendable test rig   |
-| rrig6600b  | <RIG_B_IP>    | 8× RX 6600      | **GOLDEN REFERENCE — do not touch packages** |
+| rrig6600b  | <RIG_B_IP>    | 8× RX 6600      | Clone — expendable test rig   |
 | rrig6600c  | <RIG_C_IP>    | 8× RX 6600      | Clone — expendable test rig   |
 
 Each AMD rig is **8× RX 6600** (64 GB aggregate VRAM), all eight visible to both
@@ -42,8 +46,9 @@ units, so there is no enumeration limit to work around.)
 
 ## Standing rules (inherited from TFM, apply here too)
 
-1. **rrig6600b is the golden reference — never modify its packages.** Any
-   driver / package experiments go on rrig6600 or rrig6600c first.
+1. **No golden reference — snapshot before risky changes.** Driver / package
+   experiments run in a cloned LXC container and roll back via Proxmox snapshot;
+   any rig is fair game, none is a fixed reference.
 2. Clone the public repo before touching code; do not commit from a sandbox.
 3. Dual-push to both origin and public remotes is mandatory.
 4. Lead with the simplest solution first; accept direct corrections without

@@ -36,8 +36,9 @@ ROCm/HIP/CuPy. This repo is **Vulkan LLM serving only**.
 
 ## Safety rules (read before running anything)
 
-- **rrig6600b is the golden reference. Never change its packages.** Test any
-  driver / package changes on rrig6600 or rrig6600c first.
+- **No golden reference — snapshot before risky changes.** Under Proxmox/LXC,
+  driver / package experiments run in a cloned container and roll back via
+  snapshot on any rig; there is no longer a rig whose packages are off-limits.
 - 8-GPU cold start has crashed a rig (power spike). Warm up or power-cap first.
 - Clone before editing; dual-push origin + public; never commit from a sandbox.
 
@@ -48,5 +49,5 @@ ROCm/HIP/CuPy. This repo is **Vulkan LLM serving only**.
 | SER8       | <JUMP_HOST_IP>     | jump host       |
 | Zeus       | <GPU_HOST_IP>    | 2× RTX 3080 Ti  |
 | rrig6600   | <RIG_A_IP>    | 8× RX 6600      |
-| rrig6600b  | <RIG_B_IP>    | 8× RX 6600 (golden) |
+| rrig6600b  | <RIG_B_IP>    | 8× RX 6600      |
 | rrig6600c  | <RIG_C_IP>    | 8× RX 6600      |

@@ -60,7 +60,8 @@ buy linear scaling.
 ## Zero-dollar prototype (do before buying anything)
 
 1. Build llama.cpp with `-DGGML_RPC=ON` (HIP on a clone rig, CUDA on Zeus).
-   Build in a fresh `build-rpc` dir; never touch rrig6600b packages.
+   Build in a fresh `build-rpc` dir (or a cloned LXC container) so the RPC build
+   stays isolated from the serving stack.
 2. Bring up `rpc-server` on **one clone rig**, controller on Zeus, over existing
    **1 GbE**. Confirm the mixed CUDA+ROCm pool actually loads and runs a model
    in our environment — proving past the Vulkan/HIP and fused-op gotchas.
