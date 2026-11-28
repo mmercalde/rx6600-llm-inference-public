@@ -86,6 +86,22 @@ pct set 100 -mp0 /mnt/sata/models,mp=/mnt/models -mp1 /mnt/sata/tfm,mp=/mnt/tfm
 pct set 110 -mp0 /mnt/sata/models,mp=/mnt/models      # rig C only
 ```
 
+### Permissions (checked 2026-11-28)
+
+- **The containers are privileged.** CT100 on all three rigs and CT110 on rig C have no `unprivileged` line in
+  `/etc/pve/lxc/<id>.conf`, which in Proxmox means privileged. A user id inside the container is the same
+  user id on the host, so there is no `100000` offset to allow for.
+- **Library files must stay readable by everyone** (files `644` or `664`, folders `755`). `model-sync` runs as
+  root on the rig host, and NFS maps root to `nobody`, so a file only its owner can read will not copy. Today
+  every file and folder in the library passes.
+- **Synced models can be removed from inside a container.** `rsync -a` keeps the library owner `1000:1000`,
+  which is the normal user inside the container, so that user (or root) can delete or replace a local copy.
+  The library itself stays read-only to the rigs, so nothing is lost there.
+- **Who can write the local folders.** Root in the container can write both. The normal user (uid 1000) can
+  write only a folder it owns. On 2026-11-28 `/mnt/sata/models` was `1000:1000` on rig C and `root` on
+  rigs A and B; `/mnt/sata/tfm` was `root` on all three. To let uid 1000 write, on each rig host:
+  `chown 1000:1000 /mnt/sata/models /mnt/sata/tfm`.
+
 ## If a drive does not mount
 
 `/mnt/sata` (rigs) and `/mnt/crucial-bk` (Zeus) are mounted with `nofail`, so a missing drive does not stop
@@ -116,10 +132,6 @@ umount /mnt/.rootview && rmdir /mnt/.rootview
 ## Notes
 
 - `~/models` inside CT100 on rig C is now a link to `/mnt/models`, so old paths keep working.
-- The model file paths in `scripts/` and `configs/models.md` still point at `~/llama.cpp/...`; they were
-  not changed and work only where a model file is still in that folder. New downloads should go to the
-  library and be synced as above; scripts should then use `/mnt/models/<file>`, which is the same path
-  on every rig.
 - After the first weekly VM backup, check how much of the shared drive it takes: `du -sh /mnt/crucial-bk/*`
   on the Zeus host.
 - The library is plain NFS with no authentication beyond the client address list. LAN only.
