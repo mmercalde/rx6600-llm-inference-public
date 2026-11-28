@@ -1,0 +1,118 @@
+# Storage layout for LLM models (central library + local copies)
+
+Set up 2026-11-28. Host addresses here are placeholders, as in the rest of this public mirror
+(`<GPU_HOST_PVE_IP>` is the Zeus Proxmox host, `<RIG_A_PVE_IP>` etc. are the rig Proxmox hosts).
+
+## Why two levels
+
+All hosts are on 1 GbE. A 20 GB model takes about 3 minutes to copy over that link. So models are
+downloaded **once** into a central library, and each rig keeps a **local copy** of the models it runs.
+A model loads from the rig's own drive: fast, and it does not depend on Zeus being up.
+
+## Where things are
+
+| What | Host path | Seen inside the container as | Access |
+|---|---|---|---|
+| Central library | Zeus Proxmox host: `/mnt/crucial-bk/models` (Crucial P310, shares ~496 GB with VM backups) | VM101: `/mnt/models-library` | VM101 read-write; rigs read-only |
+| Library, on each rig host | `/mnt/models-library` (NFS mount of the above) | not mounted in containers | read-only |
+| Local models, each rig | `/mnt/sata/models` (the old 256 GB bare-metal SATA drive, ~222 GB free) | CT100: `/mnt/models`; rig C also CT110: `/mnt/models` | read-write |
+| Scratch, each rig | `/mnt/sata/tfm` | CT100: `/mnt/tfm` | read-write |
+| Container backups, each rig | `/mnt/sata/dump` (Proxmox storage `sata`) | n/a | Proxmox |
+
+Rule of thumb: keep the library under about 200 GB until the size of the weekly VM backup that shares
+the drive is known.
+
+## Download a model (once)
+
+On VM101, into the library:
+
+```
+cd /mnt/models-library
+huggingface-cli download <repo> <file>.gguf --local-dir .
+```
+
+## Put a model on a rig
+
+On the rig's **Proxmox host** (not inside the container):
+
+```
+model-sync                      # no name: list what is in the library
+model-sync <file-or-folder>     # copy it to /mnt/sata/models
+```
+
+`model-sync` is `/usr/local/bin/model-sync`, a two-line rsync wrapper:
+`rsync -a --info=progress2 /mnt/models-library/<name> /mnt/sata/models/`.
+
+Inside CT100 the model is then at `/mnt/models/<name>`. Point `llama-server` / `rpc-server` there.
+
+## How it is wired (to rebuild after a reinstall)
+
+Zeus Proxmox host:
+
+```
+apt-get install -y nfs-kernel-server
+mkdir -p /mnt/crucial-bk/models && chown 1000:1000 /mnt/crucial-bk/models
+# /etc/exports
+/mnt/crucial-bk/models <VM101_IP>(rw,sync,no_subtree_check) <RIG_A_PVE_IP>(ro,sync,no_subtree_check) <RIG_B_PVE_IP>(ro,sync,no_subtree_check) <RIG_C_PVE_IP>(ro,sync,no_subtree_check)
+exportfs -ra && systemctl enable --now nfs-server
+```
+
+One line in `/etc/fstab`. The two differ: read-only on the rigs, read-write on VM101.
+
+```
+# each rig host (read-only)
+<GPU_HOST_PVE_IP>:/mnt/crucial-bk/models /mnt/models-library nfs ro,nofail,x-systemd.automount,_netdev 0 0
+# VM101 (read-write)
+<GPU_HOST_PVE_IP>:/mnt/crucial-bk/models /mnt/models-library nfs defaults,nofail,x-systemd.automount,_netdev 0 0
+```
+
+Writes need matching user ids: the library is owned by `1000:1000` and NFS squashes root, so VM101 writes
+as uid 1000 (the normal user there). A different uid, or root, cannot write.
+
+Each rig host, the local drive and the container mounts:
+
+```
+# /etc/fstab
+UUID=<sata-partition-uuid> /mnt/sata ext4 defaults,nofail 0 2
+pvesm add dir sata --path /mnt/sata --content backup --is_mountpoint 1
+pct set 100 -mp0 /mnt/sata/models,mp=/mnt/models -mp1 /mnt/sata/tfm,mp=/mnt/tfm
+pct set 110 -mp0 /mnt/sata/models,mp=/mnt/models      # rig C only
+```
+
+## If a drive does not mount
+
+`/mnt/sata` (rigs) and `/mnt/crucial-bk` (Zeus) are mounted with `nofail`, so a missing drive does not stop
+the boot. To keep a missing drive from being silently replaced by the root disk, the empty mount-point
+folders underneath are locked (`chattr +i`, set through a bind mount of `/`). With the drive absent:
+
+- nothing can be written at `/mnt/sata/...`, so the root disk cannot fill up;
+- `/mnt/sata/models` and `/mnt/sata/tfm` do not exist, so CT100 fails to start with a clear error
+  instead of running on empty folders.
+
+To redo the lock after a reinstall (drive unmounted or not, it does not matter):
+
+```
+mkdir -p /mnt/.rootview && mount --bind / /mnt/.rootview
+chattr +i /mnt/.rootview/mnt/sata        # /mnt/crucial-bk on Zeus
+umount /mnt/.rootview && rmdir /mnt/.rootview
+```
+
+## Related host changes made the same day
+
+- Every rig, and Zeus, now boots Proxmox first. The bare-metal Ubuntu installs are gone (their drives are
+  the `sata` storage above, and Zeus's Crucial drive). `boot-proxmox` is no longer needed.
+- On each rig the network card is named `lan0` by its hardware address
+  (`/etc/systemd/network/10-lan0.link`), and the bridge uses `lan0`. Before, the name depended on how many
+  GPUs were detected, so a rig booted with the GPU power supply off came up with no network.
+- CT100 starts at boot on all three rigs.
+
+## Notes
+
+- `~/models` inside CT100 on rig C is now a link to `/mnt/models`, so old paths keep working.
+- The model file paths in `scripts/` and `configs/models.md` still point at `~/llama.cpp/...`; they were
+  not changed and work only where a model file is still in that folder. New downloads should go to the
+  library and be synced as above; scripts should then use `/mnt/models/<file>`, which is the same path
+  on every rig.
+- After the first weekly VM backup, check how much of the shared drive it takes: `du -sh /mnt/crucial-bk/*`
+  on the Zeus host.
+- The library is plain NFS with no authentication beyond the client address list. LAN only.
