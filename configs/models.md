@@ -1,12 +1,15 @@
 # Models
 
-Reference for models used on the RX 6600 Vulkan pool. All paths are on the rig
-under `~/llama.cpp/` unless noted. The `llama-rocm/` directory holds a parallel
-ROCm build and may carry duplicate copies — keep the Vulkan build authoritative.
+Reference for models used on the RX 6600 Vulkan pool. Model files live at
+`/mnt/models/<file>` inside the rig container (same path on every rig). Download
+once into the library on VM101, then `model-sync <file>` on the rig's Proxmox
+host — see `docs/STORAGE.md`. Binaries stay in `~/llama.cpp/build/bin/`; the
+`llama-rocm/` directory holds a parallel ROCm build — keep the Vulkan build
+authoritative for LLM pooling.
 
 | Model                            | Quant  | ~Size | File / source                                            | Notes |
 |----------------------------------|--------|-------|----------------------------------------------------------|-------|
-| DeepSeek-R1-Distill-Qwen-32B     | Q4_K_M | 19 GB | `DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf` (local)       | Validated daily driver; ~32 t/s on 8 GPUs |
+| DeepSeek-R1-Distill-Qwen-32B     | Q4_K_M | 19 GB | `DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf` (library)     | Validated daily driver; ~32 t/s on 8 GPUs |
 | DeepSeek-R1-Distill-Llama-70B    | Q4_K_M | 40 GB | `bartowski/DeepSeek-R1-Distill-Llama-70B-GGUF`           | Fits 8-GPU pool (~5 GB/card); was deleted to reclaim space |
 | DeepSeek-R1-Distill-Llama-70B    | Q6_K   | 55 GB | same repo, Q6_K file                                     | Too tight on a 64 GB pool with usable context — not practical; Q4 is the 70B ceiling per rig |
 

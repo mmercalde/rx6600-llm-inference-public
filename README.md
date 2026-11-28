@@ -24,12 +24,13 @@ ROCm/HIP/CuPy. This repo is **Vulkan LLM serving only**.
 │   ├── BENCHMARKS.md                Recorded results + template
 │   ├── DISTRIBUTED.md               RPC-cluster research + verify-before-spend
 │   ├── ZEUS_235B.md                 Zeus-solo 235B (MoE offload) + XMP fix
-│   └── MODELS.md                    Model picks + agentic setup (Zeus vs cluster)
+│   ├── MODELS.md                    Model picks + agentic setup (Zeus vs cluster)
+│   └── STORAGE.md                   Model library (VM101) + local copies (/mnt/models), model-sync
 ├── scripts/
 │   ├── device_check.sh              Confirm GPU device count (Vulkan + ROCm)
 │   ├── bench_32b.sh                 Reproduce the 32B benchmark
 │   ├── serve_32b.sh                 Start the 32B llama-server
-│   └── serve_70b.sh                 Start a 70B llama-server (download required)
+│   └── serve_70b.sh                 Start a 70B llama-server (model-sync first)
 └── configs/
     └── models.md                    Model paths, sizes, split notes
 ```
