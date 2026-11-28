@@ -1,7 +1,14 @@
 # Storage layout for LLM models (central library + local copies)
 
-Set up 2026-11-28. Host addresses here are placeholders, as in the rest of this public mirror
-(`<GPU_HOST_PVE_IP>` is the Zeus Proxmox host, `<RIG_A_PVE_IP>` etc. are the rig Proxmox hosts).
+Set up 2026-11-28. Addresses in this file are the real LAN addresses (private range, not reachable from
+outside), unlike the placeholders used elsewhere in this mirror.
+
+| Machine | Proxmox host | Worker |
+|---|---|---|
+| Zeus | 192.168.3.128 | VM101 at 192.168.3.177 (DHCP, not yet pinned) |
+| rrig6600 (rig A) | 192.168.3.121 | CT100 at 192.168.3.122 |
+| rrig6600b (rig B) | 192.168.3.155 | CT100 at 192.168.3.156 |
+| rrig6600c (rig C) | 192.168.3.163 | CT100 at 192.168.3.164 |
 
 ## Why two levels
 
@@ -53,7 +60,7 @@ Zeus Proxmox host:
 apt-get install -y nfs-kernel-server
 mkdir -p /mnt/crucial-bk/models && chown 1000:1000 /mnt/crucial-bk/models
 # /etc/exports
-/mnt/crucial-bk/models <VM101_IP>(rw,sync,no_subtree_check) <RIG_A_PVE_IP>(ro,sync,no_subtree_check) <RIG_B_PVE_IP>(ro,sync,no_subtree_check) <RIG_C_PVE_IP>(ro,sync,no_subtree_check)
+/mnt/crucial-bk/models 192.168.3.177(rw,sync,no_subtree_check) 192.168.3.121(ro,sync,no_subtree_check) 192.168.3.155(ro,sync,no_subtree_check) 192.168.3.163(ro,sync,no_subtree_check)
 exportfs -ra && systemctl enable --now nfs-server
 ```
 
@@ -61,9 +68,9 @@ One line in `/etc/fstab`. The two differ: read-only on the rigs, read-write on V
 
 ```
 # each rig host (read-only)
-<GPU_HOST_PVE_IP>:/mnt/crucial-bk/models /mnt/models-library nfs ro,nofail,x-systemd.automount,_netdev 0 0
+192.168.3.128:/mnt/crucial-bk/models /mnt/models-library nfs ro,nofail,x-systemd.automount,_netdev 0 0
 # VM101 (read-write)
-<GPU_HOST_PVE_IP>:/mnt/crucial-bk/models /mnt/models-library nfs defaults,nofail,x-systemd.automount,_netdev 0 0
+192.168.3.128:/mnt/crucial-bk/models /mnt/models-library nfs defaults,nofail,x-systemd.automount,_netdev 0 0
 ```
 
 Writes need matching user ids: the library is owned by `1000:1000` and NFS squashes root, so VM101 writes
